@@ -444,7 +444,7 @@ function supabaseApi(){
     async announcements(gid){ return ok(await sb.from('announcements').select('*').eq('group_id', gid).order('created_at',{ascending:false}).limit(100)); },
     async reads(mid){ return ok(await sb.from('announcement_reads').select('announcement_id').eq('membership_id', mid)); },
     async markRead(mid, ids){ if (!ids.length) return; ok(await sb.from('announcement_reads').upsert(ids.map(id => ({announcement_id: id, membership_id: mid})), {onConflict:'announcement_id,membership_id', ignoreDuplicates:true})); },
-    async sendKadiLinks(gid){ return ok(await sb.rpc('send_kadi_links', {p_group: gid})); },
+    async sendKadiLinks(gid, mid){ return ok(await sb.rpc('send_kadi_links', mid ? {p_group: gid, p_membership: mid} : {p_group: gid})); },
     async startRecovery(gid){ return ok(await sb.rpc('start_recovery_window', {p_group: gid})); },
     async postAnnouncement(gid, a){ return ok(await sb.rpc('post_announcement', {p_group: gid, p_title: a.title, p_body: a.body, p_priority: a.priority, p_recipients: a.recipients, p_sms: !!a.sms})); },
     async deleteAnnouncement(id){ ok(await sb.from('announcements').delete().eq('id', id)); },
@@ -898,6 +898,7 @@ function rulesCard(m, st, levy){
 function memberRow(x, m, st, fineBtn){
   const s = statusOf(x.bal.balance, st.min_salio), levy = st.rambirambi_mode === 'levy', gone = x.status !== 'active', canMgr = ['katibu', 'mwenyekiti'].includes(m.role);
   const acts = `<button class="btn alt sm" data-act="member" data-id="${esc(x.id)}">👁 Angalia</button>`
+    + (!fineBtn && !gone ? `<button class="btn alt sm" data-act="kadilink" data-id="${esc(x.id)}">🔗 Tuma kiungo</button>` : '')
     + (fineBtn && levy ? `<a class="btn sm wa" target="_blank" rel="noopener" href="${esc(waLink(x.person.phone, remindMsg(x, m_(), st)))}">💬 Mkumbushe</a>` : '')
     + (canMgr ? `<button class="btn alt sm green" data-act="contact" data-id="${esc(x.id)}">📨 Wasiliana</button>` : '')
     + (fineBtn && m.role === 'mweka_hazina' && levy ? `<button class="btn sm gold" data-act="finesheet" data-id="${esc(x.id)}">Weka Faini ${num(st.fine_amount)}</button>` : '')
@@ -923,7 +924,7 @@ function wanachamaView(m){
   let h = '';
   h += `<section class="card"><div class="row between"><div class="card-title" style="margin:0">👥 Wanachama (${list.length})</div>${canMgr ? '<button class="btn sm" data-act="sheet" data-s="add">+ Mwanachama Mpya</button>' : ''}</div>
     <div class="row" style="margin:12px 0"><button class="btn green sm" data-act="dl" data-t="members" data-k="xlsx">📥 Excel</button><button class="btn alt sm" data-act="dl" data-t="members" data-k="doc">📄 Word</button><button class="btn alt sm" data-act="dl" data-t="members" data-k="pdf">🖨️ PDF</button></div>
-    <div class="f searchbox"><label>🔍 Tafuta Mwanachama</label><input id="wsearch" placeholder="Andika jina au namba ya simu..." autocomplete="off" value="${esc(S.q)}"></div><div id="wlist">${wlist(m)}</div></section>`;
+    <div class="f searchbox"><label>🔍 Tafuta Mwanachama</label><input id="wsearch" placeholder="Andika jina au namba ya simu..." autocomplete="off" value="${esc(S.q)}"></div><button class="btn full" data-act="kadilinks" style="margin:4px 0 10px" ${S.busy ? 'disabled' : ''}>🔗 Tuma kiungo cha kadi kwa wanachama wote (SMS)</button><div id="wlist">${wlist(m)}</div></section>`;
   return h;
 }
 function annLeader(m){
@@ -982,7 +983,7 @@ function malipoView(m){
   const pays = d.alltx.filter(t => t.type === 'mchango').slice(0, 120), awamu = st.contribution_period === 'awamu';
   let h = `<section class="card"><div class="card-title">📅 Tarehe ya Malipo</div>`;
   if (st.payment_date){ const dl_ = addDays(st.payment_date, st.recovery_days || 7); h += `<div class="note info">Tarehe ya malipo: <b>${dmy(st.payment_date)}</b> · Tarehe ya mwisho: <b>${dmy(dl_)}</b>${daysBetween(tzToday(), dl_) < 0 ? ' (imepita)' : ''}</div>`; }
-  h += tr ? `<p class="hint" style="margin-top:0">Baada ya kuweka tarehe, ujumbe wa SMS hutumwa kwa wanachama wote (tarehe ya malipo na tarehe ya mwisho, siku ${st.recovery_days || 7} baadaye).</p><form data-form="paydate"><div class="f"><label>Tarehe ya Malipo</label><input name="date" type="date" required value="${esc(st.payment_date || tzToday())}"></div><button class="btn full" ${S.busy ? 'disabled' : ''}>📅 Weka Tarehe na Taarifa Wanachama</button></form><div class="hint" style="margin:12px 0 6px">Siku ${st.recovery_days || 7} za kujaza salio: SMS ya ukumbusho (sender ID “${esc(st.sms_sender_id || 'NGARA YACHU')}”) hutumwa siku ya ${(st.recovery_days || 7) - (st.reminder_days_before || 1)}.</div><button class="btn alt full" data-act="kadilinks" style="margin-bottom:8px" ${S.busy ? 'disabled' : ''}>🔗 Tuma kiungo cha kadi kwa SMS (wote)</button><button class="btn alt full" data-act="startrec" ${S.busy ? 'disabled' : ''}>⏳ Weka muda wa kujaza (wenye pungufu)</button>` : '<p class="hint" style="margin:0">Mweka Hazina ndiye anayeweka tarehe ya malipo.</p>';
+  h += tr ? `<p class="hint" style="margin-top:0">Baada ya kuweka tarehe, ujumbe wa SMS hutumwa kwa wanachama wote (tarehe ya malipo na tarehe ya mwisho, siku ${st.recovery_days || 7} baadaye).</p><form data-form="paydate"><div class="f"><label>Tarehe ya Malipo</label><input name="date" type="date" required value="${esc(st.payment_date || tzToday())}"></div><button class="btn full" ${S.busy ? 'disabled' : ''}>📅 Weka Tarehe na Taarifa Wanachama</button></form><div class="hint" style="margin:12px 0 6px">Siku ${st.recovery_days || 7} za kujaza salio: SMS ya ukumbusho (sender ID “${esc(st.sms_sender_id || 'NGARA YACHU')}”) hutumwa siku ya ${(st.recovery_days || 7) - (st.reminder_days_before || 1)}.</div><button class="btn alt full" data-act="startrec" ${S.busy ? 'disabled' : ''}>⏳ Weka muda wa kujaza (wenye pungufu)</button>` : '<p class="hint" style="margin:0">Mweka Hazina ndiye anayeweka tarehe ya malipo.</p>';
   h += '</section>';
   h += `<section class="card"><div class="card-title">💳 Ongeza / Hifadhi Malipo</div>` + (tr
     ? `<form data-form="pay"><div class="f"><label>Chagua Mwanachama</label><select name="mid" required><option value="">Chagua mwanachama...</option>${act.map(x => `<option value="${esc(x.id)}">${esc(x.person.full_name)}</option>`).join('')}</select></div>
@@ -1184,6 +1185,7 @@ document.addEventListener('click', async e => {
   if (act === 'joinrejectsheet'){ S.sheet = {type:'joinreject', id: el.dataset.id}; return render(); }
   if (act === 'kapprove') return guarded(async () => { await api.katibuApprove(el.dataset.id); await reloadAll(); toast('Ombi limepitishwa. Linasubiri Mwenyekiti.'); });
   if (act === 'finalsheet'){ S.sheet = {type:'final', id: el.dataset.id}; return render(); }
+  if (act === 'kadilink') return guarded(async () => { const x = (S.data.members || []).find(y => y.id === el.dataset.id); if (!x || !confirm('Kutuma kiungo cha kadi kwa ' + x.person.full_name + ' kwa SMS?')) return; await api.sendKadiLinks(S.data.gid, x.id); toast('SMS imepangwa kwa ' + x.person.full_name + '.'); });
   if (act === 'kadilinks') return guarded(async () => { if (!confirm('Kutuma kiungo cha kadi (michango na tegemezi) kwa SMS kwa wanachama wote?')) return; const n = await api.sendKadiLinks(S.data.gid); toast(`SMS ${n} zimepangwa.`); });
   if (act === 'startrec') return guarded(async () => { if (!confirm('Kuwapa wote walio chini ya kiwango siku ' + (S.data.settings.recovery_days || 7) + ' za kujaza salio na kuwatumia SMS?')) return; const n = await api.startRecovery(S.data.gid); await reloadAll(); toast(`Muda umewekwa kwa wanachama ${n}. SMS imepangwa.`); });
   if (act === 'finalgo') return guarded(async () => { const r = await api.finalApprove(el.dataset.id); await reloadAll(); S.sheet = null; toast(S.data.settings.rambirambi_mode === 'levy' ? `Imeidhinishwa. Wanachama ${r.members} wamekatwa.` : 'Imeidhinishwa. SMS zinaandaliwa.'); });
