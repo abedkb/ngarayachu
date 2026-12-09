@@ -444,7 +444,7 @@ function supabaseApi(){
     async announcements(gid){ return ok(await sb.from('announcements').select('*').eq('group_id', gid).order('created_at',{ascending:false}).limit(100)); },
     async reads(mid){ return ok(await sb.from('announcement_reads').select('announcement_id').eq('membership_id', mid)); },
     async markRead(mid, ids){ if (!ids.length) return; ok(await sb.from('announcement_reads').upsert(ids.map(id => ({announcement_id: id, membership_id: mid})), {onConflict:'announcement_id,membership_id', ignoreDuplicates:true})); },
-    async sendKadiLinks(gid, mid){ return ok(await sb.rpc('send_kadi_links', mid ? {p_group: gid, p_membership: mid} : {p_group: gid})); },
+    async sendKadiLinks(gid, mid){ const base = location.origin + location.pathname; const args = {p_group: gid, p_base: base}; if (mid) args.p_membership = mid; return ok(await sb.rpc('send_kadi_links', args)); },
     async startRecovery(gid){ return ok(await sb.rpc('start_recovery_window', {p_group: gid})); },
     async postAnnouncement(gid, a){ return ok(await sb.rpc('post_announcement', {p_group: gid, p_title: a.title, p_body: a.body, p_priority: a.priority, p_recipients: a.recipients, p_sms: !!a.sms})); },
     async deleteAnnouncement(id){ ok(await sb.from('announcements').delete().eq('id', id)); },
