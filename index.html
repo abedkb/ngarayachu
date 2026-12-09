@@ -1383,12 +1383,12 @@ function pkRender(d){
     <div class="tile"><span>Salio</span><b>${pkMoney(d.salio)}</b></div>
     <div class="tile"><span>Michango</span><b>${pkMoney(d.mchango)}</b></div>
     <div class="tile"><span>Makato</span><b>${pkMoney(d.kato)}</b></div>
-    <div class="tile"><span>Faini</span><b>${pkMoney(d.faini)}</b></div>
-    ${+d.pungufu > 0 ? `<div class="tile red" style="grid-column:1/-1"><span>Pungufu (kufikia ${pkMoney(d.min_salio)})</span><b>${pkMoney(d.pungufu)}</b></div>` : ''}
+    <div class="tile"><span>Faini iliyolipwa</span><b>${pkMoney(d.faini_paid)}</b></div>
+    <div class="tile ${+d.faini_unpaid > 0 ? 'red' : ''}" style="grid-column:1/-1"><span>Faini ambayo bado haijalipwa</span><b>${pkMoney(d.faini_unpaid)}</b></div>
   </div>
   ${pkList('Michango yako', d.michango || [], 'Hakuna michango iliyorekodiwa.')}
   ${pkList('Makato ya rambirambi', d.makato || [], 'Hakuna makato.', null, true)}
-  ${(d.faini_list || []).length ? pkList('Faini', d.faini_list, '', null, true) : ''}
+  ${(d.faini_list || []).length ? pkList('Faini zilizotozwa', d.faini_list, '', null, true) : ''}
   <section><h2>Tegemezi wako (${dep.length})</h2>` + (dep.length
     ? dep.map(x => `<div class="row"><div>${pkEsc(x.name)}<small>${pkEsc(x.relationship || '')}</small></div><span class="badge ${x.served ? 'ok' : ''}">${x.served ? 'Amehudumiwa' : 'Hajahudumiwa'}</span></div>`).join('')
     : '<div class="note" style="margin:6px 0">Hujasajili tegemezi.</div>') + `</section>
